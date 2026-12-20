@@ -9,7 +9,7 @@ the ball back over the net into the far court, 70% of the time. Final:
 The number is the least interesting part. It took six training runs, and
 the agent cheated better than it played. My spec's risk register said reward
 hacking would show up in curves before it showed up in gifs. It was right
-three times.
+twice.
 
 ## Hack #1: the phantom return
 
@@ -46,7 +46,7 @@ gradient everything else depends on. Dropped it. Flat-face swings clear the
 net fine. (The wrist came back later as a curriculum — it buys *aim*, not
 consistency. A story for Part 3.)
 
-## Hack #3: wall-ball
+## Hack #2: wall-ball
 
 The next run played honest tennis for four million steps — 79% returns —
 then found something better than tennis. The contact metric read **3170%**:
@@ -71,7 +71,7 @@ CPU.
 
 ## What I'd tell past me
 
-- Log per-term reward components before you need them. All three hacks were
+- Log per-term reward components before you need them. Both hacks were
   diagnosed from a single metric line each.
 - When a run flatlines, write the scripted probe before touching
   hyperparameters. "Can a perfect policy even do this?" falsified my first
