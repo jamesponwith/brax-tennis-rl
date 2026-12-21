@@ -54,7 +54,7 @@ Five minutes with a failing test; a lost evening without one.
 
 Per-term reward components are logged from day one, because Phase 2's risk
 register says reward hacking shows up in curves before it shows up in gifs.
-(It did. Three times. That's Part 2.)
+(It did. Twice. That's Part 2.)
 
 ## The curve
 
