@@ -3,6 +3,8 @@ on the current (colorized) env, without retraining.
 
   uv run python scripts/render_tennis.py out/phase1_params
   uv run python scripts/render_tennis.py out/phase2_params --phase2 --serves 8
+  uv run python scripts/render_tennis.py out/rally_r0_params --rally out/phase2_params \
+      --serves 3 --gif docs/phase3_demo.gif
 """
 
 import argparse
@@ -12,10 +14,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))  # repo root for envs/
 
 import jax
+import jax.numpy as jp
 from brax.io import html, model
 from brax.training.acme import running_statistics
 from brax.training.agents.ppo import networks as ppo_networks
 
+from envs.rally import RallyTennis
 from envs.tennis import PHASE2_CONFIG, Tennis
 
 
@@ -29,7 +33,19 @@ def main() -> None:
     ap.add_argument(
         "--gif", type=Path, default=None, help="also render an animated gif (offscreen MuJoCo)"
     )
+    ap.add_argument(
+        "--rally",
+        type=Path,
+        metavar="OPPONENT_PARAMS",
+        help="Phase 3: play against this frozen opponent, show the --serves longest rallies",
+    )
+    ap.add_argument("--scan", type=int, default=1000, help="serves to search with --rally")
     args = ap.parse_args()
+
+    if args.rally:
+        if not args.gif:
+            ap.error("--rally needs --gif")
+        return _rally(args)
 
     env = Tennis(PHASE2_CONFIG) if args.phase2 else Tennis()
     # mirror ppo.train's default network factory so saved params fit
@@ -64,10 +80,40 @@ def main() -> None:
     out.write_text(html.render(env.sys.tree_replace({"opt.timestep": env.dt}), frames))
     print(f"{wins}/{args.serves} {metric}  ->  {out}  ({len(frames)} frames)")
     if args.gif:
-        _write_gif(env, frames, args.gif)
+        _write_gif(env, [ps.q for ps in frames], args.gif)
 
 
-def _write_gif(env: Tennis, frames, out: Path, every: int = 2) -> None:
+def _rally(args) -> None:
+    """Highlights, not a sample: play --scan serves, render the longest rallies."""
+    from scripts.train_rally import opponent_fn
+
+    env = RallyTennis()
+    env.set_opponent(opponent_fn(model.load_params(args.rally)))
+    learner = opponent_fn(model.load_params(args.params))
+
+    def play(rng):
+        def step(carry, _):
+            state, over = carry
+            nxt = env.step(state, learner(state.obs))
+            crossed = nxt.metrics["rally_length"] * (1.0 - over)
+            return (nxt, jp.maximum(over, nxt.done)), (state.pipeline_state.q, crossed, over)
+
+        state = env.reset(rng)
+        return jax.lax.scan(step, (state, jp.float32(0.0)), None, length=400)[1]
+
+    # keep the scanned trajectories: replaying a seed unbatched can diverge
+    qs, crossed, over = jax.jit(jax.vmap(play))(
+        jax.random.split(jax.random.PRNGKey(args.seed), args.scan)
+    )
+    lengths = crossed.sum(axis=1)
+    best = jp.argsort(-lengths)[: args.serves]
+    print(f"{args.scan} serves: mean rally {lengths.mean():.2f} crossings, max {lengths.max():.0f}")
+    print("histogram:", jp.bincount(lengths.astype(int)).tolist())
+    print("showing:", [(int(i), int(lengths[i])) for i in best])
+    _write_gif(env, [q for i in best for q in qs[i][over[i] == 0.0]], args.gif)
+
+
+def _write_gif(env: Tennis, qs, out: Path, every: int = 2) -> None:
     """Offscreen MuJoCo render — no browser, no screen recording."""
     import mujoco
     from PIL import Image
@@ -81,8 +127,8 @@ def _write_gif(env: Tennis, frames, out: Path, every: int = 2) -> None:
     cam.elevation = -20
     cam.azimuth = 155
     imgs = []
-    for ps in frames[::every]:
-        d.qpos[:] = ps.q
+    for q in qs[::every]:
+        d.qpos[:] = q
         mujoco.mj_forward(m, d)
         r.update_scene(d, camera=cam)
         imgs.append(Image.fromarray(r.render()))

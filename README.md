@@ -41,6 +41,13 @@ Phase 0 notebook: [`notebooks/phase0_ant.ipynb`](notebooks/phase0_ant.ipynb)
   against its predecessor). See [docs/phase3_curve.png](docs/phase3_curve.png); league
   continuation is open-ended
 
+![Phase 3 demo: two paddles rallying over the net](docs/phase3_demo.gif)
+
+Highlights, not typical play: the three longest rallies (7, 6 and 6 net crossings)
+from 1000 serves; the mean was 1.91. Generation 1 (blue) against the frozen Phase 2
+champion (red) it trained against. Re-render:
+`uv run python scripts/render_tennis.py out/rally_r0_params --rally out/phase2_params --serves 3 --gif docs/phase3_demo.gif`
+
 Built inside the [personal agentic flywheel](https://github.com/jamesponwith/agentic-flywheel)
 from [flywheel-template-py](https://github.com/jamesponwith/flywheel-template-py) —
 spec-first, `bd` issue tracking, ruff+pytest gates, weekly public
