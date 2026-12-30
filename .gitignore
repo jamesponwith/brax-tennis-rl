@@ -14,3 +14,6 @@ notebooks/*.html
 notebooks/*.png
 out/
 .DS_Store
+
+# bv (beads viewer) local config and caches
+.bv/
